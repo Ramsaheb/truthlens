@@ -11,6 +11,22 @@ logger = logging.getLogger(__name__)
 _WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _CACHE: OrderedDict[str, list[dict]] = OrderedDict()
+_GENERIC_TERMS = frozenset({
+    "understand", "understands", "know", "knows", "think", "about", "approximately",
+    "essential", "involved", "helps", "including", "several", "many", "various",
+    "really", "actually", "quite", "well", "complete", "system", "separate",
+    "contains", "produces", "explain", "explaining", "remarkable", "genuinely",
+})
+
+
+def _build_query_variants(claim: str) -> list[str]:
+    tokens = [t for t in tokenize(claim) if t not in _GENERIC_TERMS] or tokenize(claim)
+    if not tokens:
+        return [claim[:120]]
+    variants = [" ".join(tokens[:3])]
+    if len(tokens) > 2:
+        variants.append(" ".join(tokens[:2]))
+    return variants
 
 
 def clear_evidence_cache() -> None:
@@ -46,30 +62,30 @@ async def retrieve_evidence(
     if cached is not None:
         return cached
 
-    query_tokens = sorted(set(tokenize(claim)), key=len, reverse=True)[:4]
-    query = " ".join(query_tokens) if query_tokens else claim[:120]
-    params = {
-        "action": "query",
-        "list": "search",
-        "srsearch": query,
-        "srlimit": settings.TOP_K_EVIDENCE,
-        "srprop": "snippet",
-        "format": "json",
-        "utf8": 1,
-    }
-
     owns_client = client is None
     if owns_client:
         client = httpx.AsyncClient(timeout=settings.RETRIEVAL_TIMEOUT_S)
 
     try:
-        resp = await client.get(
-            _WIKIPEDIA_API,
-            params=params,
-            headers={"User-Agent": f"{settings.APP_NAME}/{settings.VERSION}"},
-        )
-        resp.raise_for_status()
-        items = resp.json().get("query", {}).get("search", [])
+        items = []
+        for query in _build_query_variants(claim):
+            resp = await client.get(
+                _WIKIPEDIA_API,
+                params={
+                    "action": "query",
+                    "list": "search",
+                    "srsearch": query,
+                    "srlimit": settings.TOP_K_EVIDENCE,
+                    "srprop": "snippet",
+                    "format": "json",
+                    "utf8": 1,
+                },
+                headers={"User-Agent": f"{settings.APP_NAME}/{settings.VERSION}"},
+            )
+            resp.raise_for_status()
+            items = resp.json().get("query", {}).get("search", [])
+            if items:
+                break
         results = [
             {
                 "source": "wikipedia",

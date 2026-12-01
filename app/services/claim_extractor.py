@@ -20,7 +20,7 @@ def extract_claims(text: str, max_claims: int | None = None) -> list[str]:
         sentence = _CHATBOT_PREFIX_RE.sub("", _BULLET_PREFIX_RE.sub("", raw.strip())).strip()
         if (
             len(sentence) <= 10
-            or sentence.endswith("?")
+            or not sentence.endswith((".", "!"))
             or len(sentence.split()) < 4
             or sentence in seen
         ):
