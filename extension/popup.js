@@ -1,0 +1,141 @@
+const DEFAULT_API_URL = "http://127.0.0.1:8000";
+
+const apiUrlInput = document.getElementById("apiUrl");
+const settingsPanel = document.getElementById("settingsPanel");
+const toggleSettingsBtn = document.getElementById("toggleSettings");
+const answerInput = document.getElementById("answerInput");
+const grabSelectionBtn = document.getElementById("grabSelection");
+const verifyBtn = document.getElementById("verifyBtn");
+const statusBar = document.getElementById("statusBar");
+const summaryBar = document.getElementById("summaryBar");
+const resultsList = document.getElementById("resultsList");
+
+function setStatus(message) {
+  statusBar.textContent = message;
+  statusBar.classList.toggle("hidden", !message);
+}
+
+async function getSelectedTextFromTab() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) return "";
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => window.getSelection()?.toString().trim() || "",
+    });
+    return result || "";
+  } catch {
+    return "";
+  }
+}
+
+function renderResults(data) {
+  resultsList.replaceChildren();
+  summaryBar.classList.remove("hidden");
+
+  const seas = data.seas_score !== null && data.seas_score !== undefined
+    ? `SEAS: ${data.seas_score}`
+    : "SEAS: N/A";
+  const time = data.processing_time_ms !== null && data.processing_time_ms !== undefined
+    ? `${data.processing_time_ms} ms`
+    : "";
+
+  summaryBar.textContent = `Status: ${data.overall_status} | Claims: ${data.total_claims} | ${seas} ${time ? `(${time})` : ""}`;
+
+  for (const item of data.results || []) {
+    const li = document.createElement("li");
+    li.className = "result-card";
+
+    const head = document.createElement("div");
+    head.className = "result-head";
+
+    const badge = document.createElement("span");
+    badge.className = `badge ${item.verdict}`;
+    badge.textContent = item.verdict.replace(/_/g, " ");
+
+    const conf = document.createElement("span");
+    conf.className = "subtitle";
+    conf.textContent = `Confidence: ${Math.round((item.confidence || 0) * 100)}%`;
+
+    head.append(badge, conf);
+
+    const claimEl = document.createElement("div");
+    claimEl.className = "claim-text";
+    claimEl.textContent = item.claim;
+
+    const expEl = document.createElement("div");
+    expEl.className = "explanation";
+    expEl.textContent = item.explanation;
+
+    li.append(head, claimEl, expEl);
+    resultsList.appendChild(li);
+  }
+}
+
+async function verifyClaims() {
+  const answer = answerInput.value.trim();
+  if (!answer) {
+    setStatus("Enter or select text to verify.");
+    return;
+  }
+
+  const baseUrl = (apiUrlInput.value.trim() || DEFAULT_API_URL).replace(/\/+$/, "");
+  await chrome.storage.local.set({ apiUrl: baseUrl });
+
+  verifyBtn.disabled = true;
+  setStatus("Verifying claims...");
+  summaryBar.classList.add("hidden");
+  resultsList.replaceChildren();
+
+  try {
+    const resp = await fetch(`${baseUrl}/api/v1/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer }),
+    });
+
+    if (!resp.ok) {
+      throw new Error(`API returned ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    setStatus("");
+    renderResults(data);
+  } catch (err) {
+    setStatus(`Error: ${err.message}. Is the TruthLens server running at ${baseUrl}?`);
+  } finally {
+    verifyBtn.disabled = false;
+  }
+}
+
+toggleSettingsBtn.addEventListener("click", () => {
+  settingsPanel.classList.toggle("hidden");
+});
+
+grabSelectionBtn.addEventListener("click", async () => {
+  const selected = await getSelectedTextFromTab();
+  if (selected) {
+    answerInput.value = selected;
+    setStatus("");
+  } else {
+    setStatus("No text selected on the current page.");
+  }
+});
+
+verifyBtn.addEventListener("click", verifyClaims);
+
+(async function init() {
+  const { apiUrl, pendingText } = await chrome.storage.local.get(["apiUrl", "pendingText"]);
+  apiUrlInput.value = apiUrl || DEFAULT_API_URL;
+
+  if (pendingText) {
+    answerInput.value = pendingText;
+    await chrome.storage.local.remove("pendingText");
+    return;
+  }
+
+  const selected = await getSelectedTextFromTab();
+  if (selected) {
+    answerInput.value = selected;
+  }
+})();

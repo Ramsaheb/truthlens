@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TruthLens</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div>
+      <h1>TruthLens</h1>
+      <span class="subtitle">Hallucination &amp; Claim Verifier</span>
+    </div>
+    <button id="toggleSettings" class="icon-btn" title="API Settings">&#9881;</button>
+  </header>
+
+  <section id="settingsPanel" class="settings hidden">
+    <label for="apiUrl">API Base URL</label>
+    <input id="apiUrl" type="url" placeholder="http://127.0.0.1:8000" />
+  </section>
+
+  <main>
+    <textarea id="answerInput" rows="4" placeholder="Highlight text on a page or paste claims here..."></textarea>
+    <div class="actions">
+      <button id="grabSelection" class="btn-secondary">Use Page Selection</button>
+      <button id="verifyBtn" class="btn-primary">Verify Claims</button>
+    </div>
+
+    <div id="statusBar" class="status hidden"></div>
+    <div id="summaryBar" class="summary hidden"></div>
+    <ul id="resultsList" class="results"></ul>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
