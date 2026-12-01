@@ -1,6 +1,6 @@
 const CHATBOT_SELECTORS = {
-  "chatgpt.com": '[data-message-author-role="assistant"] .markdown, [data-message-author-role="assistant"]',
-  "chat.openai.com": '[data-message-author-role="assistant"] .markdown, [data-message-author-role="assistant"]',
+  "chatgpt.com": '[data-message-author-role="assistant"], article[data-testid^="conversation-turn-"]:has([data-message-author-role="assistant"])',
+  "chat.openai.com": '[data-message-author-role="assistant"]',
   "claude.ai": '[data-is-streaming="false"] .font-claude-response, .font-claude-message',
   "gemini.google.com": "model-response .markdown, message-content.model-response-text",
   "www.perplexity.ai": ".prose",
@@ -115,6 +115,12 @@ function renderPill(data) {
   }
 }
 
+function renderPillStatus(statusText, dotClass = "") {
+  const shadow = ensurePill();
+  shadow.querySelector(".dot").className = `dot ${dotClass}`.trim();
+  shadow.querySelector(".label").textContent = statusText;
+}
+
 function scheduleAutoVerify() {
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
@@ -125,11 +131,18 @@ function scheduleAutoVerify() {
     if (key === lastVerifiedKey) return;
     lastVerifiedKey = key;
 
+    renderPillStatus("TruthLens: Verifying...");
     chrome.runtime.sendMessage(
       { type: "VERIFY_CHATBOT_RESPONSE", text: text.slice(0, 10000) },
       (resp) => {
-        if (!chrome.runtime.lastError && resp?.ok && resp.data) {
+        if (chrome.runtime.lastError) {
+          renderPillStatus("TruthLens: Reload page", "contradicted");
+          return;
+        }
+        if (resp?.ok && resp.data) {
           renderPill(resp.data);
+        } else {
+          renderPillStatus(`TruthLens: ${resp?.error || "API error"}`, "contradicted");
         }
       }
     );
@@ -145,5 +158,5 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 const observer = new MutationObserver(scheduleAutoVerify);
-observer.observe(document.body, { childList: true, subtree: true });
+observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 scheduleAutoVerify();

@@ -37,7 +37,25 @@ async function getLatestChatbotText(tab) {
   try {
     if (!tab?.id) return "";
     const resp = await chrome.tabs.sendMessage(tab.id, { type: "GET_LATEST_CHATBOT_TEXT" });
-    return resp?.text || "";
+    if (resp?.text) return resp.text;
+  } catch {
+    // Content script may not be injected on tabs opened before extension reload; fall back to scripting.
+  }
+
+  try {
+    if (!tab?.id) return "";
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const nodes = document.querySelectorAll(
+          '[data-message-author-role="assistant"], model-response .markdown, .font-claude-response, .ds-markdown, .prose'
+        );
+        if (!nodes.length) return "";
+        const last = nodes[nodes.length - 1];
+        return (last.innerText || last.textContent || "").trim();
+      }
+    });
+    return result || "";
   } catch {
     return "";
   }
