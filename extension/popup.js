@@ -49,6 +49,8 @@ async function getLatestChatbotText(tab) {
       target: { tabId: tab.id },
       func: () => {
         const selectors = [
+          '[data-message-author-role="assistant"] .markdown',
+          '[data-turn="assistant"] .markdown',
           '[data-message-author-role="assistant"]',
           '[data-turn="assistant"]',
           "model-response .markdown",

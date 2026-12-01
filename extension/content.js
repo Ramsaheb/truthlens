@@ -1,6 +1,6 @@
 const CHATBOT_SELECTORS = {
-  "chatgpt.com": '[data-message-author-role="assistant"], [data-turn="assistant"], article .markdown, .markdown.prose, article',
-  "chat.openai.com": '[data-message-author-role="assistant"], [data-turn="assistant"], article .markdown, .markdown.prose, article',
+  "chatgpt.com": '[data-message-author-role="assistant"] .markdown, [data-turn="assistant"] .markdown, [data-message-author-role="assistant"], .markdown.prose, article',
+  "chat.openai.com": '[data-message-author-role="assistant"] .markdown, [data-turn="assistant"] .markdown, [data-message-author-role="assistant"], .markdown.prose, article',
   "claude.ai": '[data-is-streaming="false"] .font-claude-response, .font-claude-message, .standard-markdown',
   "gemini.google.com": "model-response .markdown, message-content.model-response-text, model-response",
   "www.perplexity.ai": ".prose",

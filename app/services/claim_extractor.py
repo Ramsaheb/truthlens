@@ -7,6 +7,7 @@ _SENTENCE_SPLIT_RE = re.compile(
     r"(?<=[.!?])\s+|\n+"
 )
 _BULLET_PREFIX_RE = re.compile(r"^[\-\*\u2022]\s+")
+_CHATBOT_PREFIX_RE = re.compile(r"^(?:ChatGPT|Gemini|Claude|Copilot|Assistant)\s+said:\s*", re.I)
 
 
 def extract_claims(text: str, max_claims: int | None = None) -> list[str]:
@@ -16,11 +17,17 @@ def extract_claims(text: str, max_claims: int | None = None) -> list[str]:
     claims: list[str] = []
 
     for raw in _SENTENCE_SPLIT_RE.split(text.strip()):
-        sentence = _BULLET_PREFIX_RE.sub("", raw.strip())
-        if len(sentence) > 10 and sentence not in seen:
-            seen.add(sentence)
-            claims.append(sentence)
-            if len(claims) >= limit:
-                break
+        sentence = _CHATBOT_PREFIX_RE.sub("", _BULLET_PREFIX_RE.sub("", raw.strip())).strip()
+        if (
+            len(sentence) <= 10
+            or sentence.endswith("?")
+            or len(sentence.split()) < 4
+            or sentence in seen
+        ):
+            continue
+        seen.add(sentence)
+        claims.append(sentence)
+        if len(claims) >= limit:
+            break
 
     return claims

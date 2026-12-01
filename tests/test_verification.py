@@ -13,6 +13,9 @@ from app.services.seas_evaluator import calculate_seas
 
 def test_claim_extraction_handles_abbreviations_and_dedup():
     text = (
+        "ChatGPT said: "
+        "What do we know today? "
+        "Short heading. "
         "Dr. Smith created the tool in 2020. "
         "Python was created in 1991. "
         "Python was created in 1991. "
@@ -69,6 +72,12 @@ def test_nli_verifier_supported_and_contradicted():
 
     no_ev = verify_claim(claim, [])
     assert no_ev["verdict"] == "insufficient_evidence"
+
+    rounded = verify_claim(
+        "The human brain contains approximately 86 billion neurons.",
+        [{"text": "The human brain contains 86.1 billion neurons on average."}],
+    )
+    assert rounded["verdict"] == "supported"
 
 
 def test_seas_evaluator():

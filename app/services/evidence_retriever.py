@@ -46,7 +46,7 @@ async def retrieve_evidence(
     if cached is not None:
         return cached
 
-    query_tokens = tokenize(claim)[:8]
+    query_tokens = sorted(set(tokenize(claim)), key=len, reverse=True)[:4]
     query = " ".join(query_tokens) if query_tokens else claim[:120]
     params = {
         "action": "query",
