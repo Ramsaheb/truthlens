@@ -82,7 +82,7 @@ textarea {
   margin-top: 8px;
 }
 
-button {
+.actions button {
   flex: 1;
   padding: 8px;
   border: none;

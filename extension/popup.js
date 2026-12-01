@@ -47,12 +47,24 @@ async function getLatestChatbotText(tab) {
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => {
-        const nodes = document.querySelectorAll(
-          '[data-message-author-role="assistant"], model-response .markdown, .font-claude-response, .ds-markdown, .prose'
-        );
-        if (!nodes.length) return "";
-        const last = nodes[nodes.length - 1];
-        return (last.innerText || last.textContent || "").trim();
+        const selectors = [
+          '[data-message-author-role="assistant"]',
+          '[data-turn="assistant"]',
+          "model-response .markdown",
+          ".font-claude-response",
+          ".ds-markdown",
+          ".markdown",
+          ".prose",
+          "article"
+        ];
+        for (const sel of selectors) {
+          const nodes = document.querySelectorAll(sel);
+          for (let i = nodes.length - 1; i >= 0; i--) {
+            const text = (nodes[i].innerText || nodes[i].textContent || "").trim();
+            if (text.length >= 20) return text;
+          }
+        }
+        return "";
       }
     });
     return result || "";

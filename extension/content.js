@@ -1,8 +1,8 @@
 const CHATBOT_SELECTORS = {
-  "chatgpt.com": '[data-message-author-role="assistant"], article[data-testid^="conversation-turn-"]:has([data-message-author-role="assistant"])',
-  "chat.openai.com": '[data-message-author-role="assistant"]',
-  "claude.ai": '[data-is-streaming="false"] .font-claude-response, .font-claude-message',
-  "gemini.google.com": "model-response .markdown, message-content.model-response-text",
+  "chatgpt.com": '[data-message-author-role="assistant"], [data-turn="assistant"], article .markdown, .markdown.prose, article',
+  "chat.openai.com": '[data-message-author-role="assistant"], [data-turn="assistant"], article .markdown, .markdown.prose, article',
+  "claude.ai": '[data-is-streaming="false"] .font-claude-response, .font-claude-message, .standard-markdown',
+  "gemini.google.com": "model-response .markdown, message-content.model-response-text, model-response",
   "www.perplexity.ai": ".prose",
   "perplexity.ai": ".prose",
   "chat.deepseek.com": ".ds-markdown",
@@ -11,19 +11,30 @@ const CHATBOT_SELECTORS = {
   "grok.com": ".message-bubble"
 };
 
-const DEBOUNCE_MS = 1400;
+const DEBOUNCE_MS = 1200;
 let debounceTimer = null;
 let lastVerifiedKey = "";
 let pillHost = null;
 
 function getLatestAssistantText() {
-  const selector =
-    CHATBOT_SELECTORS[location.hostname] ||
-    '[data-message-author-role="assistant"], [data-role="assistant"], .assistant-message';
-  const nodes = document.querySelectorAll(selector);
-  if (!nodes.length) return "";
-  const latest = nodes[nodes.length - 1];
-  return (latest.innerText || latest.textContent || "").trim();
+  const hostList = (CHATBOT_SELECTORS[location.hostname] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const candidates = [
+    ...hostList,
+    '[data-message-author-role="assistant"]',
+    '[data-role="assistant"]',
+    ".markdown",
+    ".prose",
+    "article"
+  ];
+
+  for (const sel of candidates) {
+    const nodes = document.querySelectorAll(sel);
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const text = (nodes[i].innerText || nodes[i].textContent || "").trim();
+      if (text.length >= 20) return text;
+    }
+  }
+  return "";
 }
 
 function ensurePill() {
