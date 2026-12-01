@@ -60,11 +60,27 @@ async function getLatestChatbotText(tab) {
         for (const sel of selectors) {
           const nodes = document.querySelectorAll(sel);
           for (let i = nodes.length - 1; i >= 0; i--) {
+            if (nodes[i].closest("form, nav, aside, [contenteditable='true']")) continue;
             const text = (nodes[i].innerText || nodes[i].textContent || "").trim();
             if (text.length >= 20) return text;
           }
         }
-        return "";
+
+        const root = document.querySelector("main") || document.body;
+        const paras = Array.from(root.querySelectorAll("p, li")).filter(
+          (el) => !el.closest("form, nav, aside, header, footer, [contenteditable='true']") &&
+                  (el.innerText || "").trim().length >= 20
+        );
+        if (!paras.length) return "";
+
+        let box = paras[paras.length - 1];
+        while (box.parentElement && box.parentElement !== root) {
+          const parent = box.parentElement;
+          if (parent.querySelector("form, textarea, [contenteditable='true']")) break;
+          if ((parent.innerText || "").trim().length > 8000) break;
+          box = parent;
+        }
+        return (box.innerText || box.textContent || "").trim();
       }
     });
     return result || "";

@@ -14,6 +14,7 @@ const CHATBOT_SELECTORS = {
 const DEBOUNCE_MS = 1200;
 let debounceTimer = null;
 let lastVerifiedKey = "";
+let lastUrl = location.href;
 let pillHost = null;
 
 function getLatestAssistantText() {
@@ -30,11 +31,29 @@ function getLatestAssistantText() {
   for (const sel of candidates) {
     const nodes = document.querySelectorAll(sel);
     for (let i = nodes.length - 1; i >= 0; i--) {
+      if (nodes[i].closest("form, nav, aside, [contenteditable='true']")) continue;
       const text = (nodes[i].innerText || nodes[i].textContent || "").trim();
       if (text.length >= 20) return text;
     }
   }
-  return "";
+
+  // Universal fallback: walk up from the last paragraph inside <main>
+  const root = document.querySelector("main") || document.body;
+  const paras = Array.from(root.querySelectorAll("p, li")).filter(
+    (el) => !el.closest("form, nav, aside, header, footer, [contenteditable='true']") &&
+            (el.innerText || "").trim().length >= 20
+  );
+  if (!paras.length) return "";
+
+  let box = paras[paras.length - 1];
+  while (box.parentElement && box.parentElement !== root) {
+    const parent = box.parentElement;
+    if (parent.querySelector("form, textarea, [contenteditable='true']")) break;
+    const len = (parent.innerText || "").trim().length;
+    if (len > 8000) break;
+    box = parent;
+  }
+  return (box.innerText || box.textContent || "").trim();
 }
 
 function ensurePill() {
@@ -133,6 +152,10 @@ function renderPillStatus(statusText, dotClass = "") {
 }
 
 function scheduleAutoVerify() {
+  if (location.href !== lastUrl) {
+    lastUrl = location.href;
+    lastVerifiedKey = "";
+  }
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     const text = getLatestAssistantText();
