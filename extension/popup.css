@@ -23,6 +23,19 @@ body {
   font-size: 13px;
 }
 
+body.expanded {
+  width: 620px;
+}
+
+body.expanded .results {
+  max-height: 460px;
+}
+
+.header-btns {
+  display: flex;
+  gap: 6px;
+}
+
 .header {
   display: flex;
   justify-content: space-between;

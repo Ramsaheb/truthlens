@@ -3,6 +3,7 @@ const DEFAULT_API_URL = "http://127.0.0.1:8000";
 const apiUrlInput = document.getElementById("apiUrl");
 const settingsPanel = document.getElementById("settingsPanel");
 const toggleSettingsBtn = document.getElementById("toggleSettings");
+const toggleSizeBtn = document.getElementById("toggleSize");
 const answerInput = document.getElementById("answerInput");
 const grabSelectionBtn = document.getElementById("grabSelection");
 const verifyBtn = document.getElementById("verifyBtn");
@@ -172,6 +173,11 @@ toggleSettingsBtn.addEventListener("click", () => {
   settingsPanel.classList.toggle("hidden");
 });
 
+toggleSizeBtn.addEventListener("click", async () => {
+  const expanded = document.body.classList.toggle("expanded");
+  await chrome.storage.local.set({ popupExpanded: expanded });
+});
+
 grabSelectionBtn.addEventListener("click", async () => {
   const tab = await getActiveTab();
   const selected = await getSelectedTextFromTab(tab);
@@ -186,11 +192,15 @@ grabSelectionBtn.addEventListener("click", async () => {
 verifyBtn.addEventListener("click", verifyClaims);
 
 (async function init() {
-  const { apiUrl, pendingText, latestAutoResult } = await chrome.storage.local.get([
+  const { apiUrl, pendingText, latestAutoResult, popupExpanded } = await chrome.storage.local.get([
     "apiUrl",
     "pendingText",
-    "latestAutoResult"
+    "latestAutoResult",
+    "popupExpanded"
   ]);
+  if (popupExpanded) {
+    document.body.classList.add("expanded");
+  }
   apiUrlInput.value = apiUrl || DEFAULT_API_URL;
 
   if (pendingText) {

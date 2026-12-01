@@ -76,11 +76,21 @@ function ensurePill() {
     .dot.contradicted, .dot.mixed { background: #ef4444; }
     .dot.partially_verified { background: #3b82f6; }
     .panel {
-      margin-bottom: 8px; width: 320px; max-height: 260px; overflow-y: auto;
+      margin-bottom: 8px; width: 340px; max-height: 280px; overflow-y: auto;
       background: #0f172a; border: 1px solid #334155; border-radius: 10px;
       padding: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.45); display: none;
     }
     .panel.open { display: block; }
+    .panel.expanded { width: min(640px, 88vw); max-height: 75vh; font-size: 13px; }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid #1e293b;
+      font-weight: 600; color: #cbd5e1;
+    }
+    .panel-btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px;
+    }
     .item { padding: 6px 0; border-top: 1px solid #1e293b; }
     .item:first-child { border-top: none; }
     .verdict { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #94a3b8; }
@@ -90,6 +100,29 @@ function ensurePill() {
 
   const panel = document.createElement("div");
   panel.className = "panel";
+
+  const panelHead = document.createElement("div");
+  panelHead.className = "panel-head";
+
+  const panelTitle = document.createElement("span");
+  panelTitle.className = "panel-title";
+  panelTitle.textContent = "TruthLens Summary";
+
+  const expandBtn = document.createElement("button");
+  expandBtn.className = "panel-btn";
+  expandBtn.type = "button";
+  expandBtn.title = "Expand / Collapse";
+  expandBtn.textContent = "Expand";
+  expandBtn.addEventListener("click", () => {
+    const isExpanded = panel.classList.toggle("expanded");
+    expandBtn.textContent = isExpanded ? "Shrink" : "Expand";
+  });
+
+  panelHead.append(panelTitle, expandBtn);
+
+  const panelBody = document.createElement("div");
+  panelBody.className = "panel-body";
+  panel.append(panelHead, panelBody);
 
   const pill = document.createElement("button");
   pill.className = "pill";
@@ -117,13 +150,15 @@ function renderPill(data) {
   const shadow = ensurePill();
   const dot = shadow.querySelector(".dot");
   const label = shadow.querySelector(".label");
-  const panel = shadow.querySelector(".panel");
+  const panelTitle = shadow.querySelector(".panel-title");
+  const panelBody = shadow.querySelector(".panel-body");
 
   dot.className = `dot ${data.overall_status}`;
   const seas = data.seas_score !== null && data.seas_score !== undefined ? ` | SEAS ${data.seas_score}` : "";
   label.textContent = `TruthLens: ${data.overall_status.replace(/_/g, " ")}${seas}`;
+  panelTitle.textContent = `Claims: ${data.total_claims}${seas}`;
 
-  panel.replaceChildren();
+  panelBody.replaceChildren();
   for (const r of data.results || []) {
     const item = document.createElement("div");
     item.className = "item";
@@ -141,7 +176,7 @@ function renderPill(data) {
     e.textContent = r.explanation;
 
     item.append(v, c, e);
-    panel.appendChild(item);
+    panelBody.appendChild(item);
   }
 }
 
