@@ -148,11 +148,47 @@ button:disabled {
   overflow-y: auto;
 }
 
+.filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.filter-btn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.filter-btn.active {
+  outline: 2px solid var(--primary);
+  color: var(--text);
+}
+
 .result-card {
   background: var(--card);
   border: 1px solid var(--border);
+  border-left: 3px solid var(--insufficient);
   border-radius: 6px;
   padding: 8px;
+}
+
+.result-card.supported { border-left-color: var(--supported); }
+.result-card.contradicted { border-left-color: var(--contradicted); }
+
+.src-snippet {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+  background: var(--bg);
+  padding: 6px;
+  border-radius: 6px;
 }
 
 .result-head {

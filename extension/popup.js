@@ -9,7 +9,16 @@ const grabSelectionBtn = document.getElementById("grabSelection");
 const verifyBtn = document.getElementById("verifyBtn");
 const statusBar = document.getElementById("statusBar");
 const summaryBar = document.getElementById("summaryBar");
+const filterBar = document.getElementById("filterBar");
 const resultsList = document.getElementById("resultsList");
+
+const VERDICT_ORDER = { contradicted: 0, supported: 1, insufficient_evidence: 2, unverifiable: 3 };
+const VERDICT_LABEL = {
+  supported: "Supported",
+  contradicted: "Contradicted",
+  insufficient_evidence: "Unverified",
+  unverifiable: "Unverified"
+};
 
 function setStatus(message) {
   statusBar.textContent = message;
@@ -92,33 +101,64 @@ async function getLatestChatbotText(tab) {
   }
 }
 
-function renderResults(data) {
+function renderResults(data, filter = "all") {
   resultsList.replaceChildren();
+  filterBar.replaceChildren();
   summaryBar.classList.remove("hidden");
+  filterBar.classList.remove("hidden");
 
-  const seas = data.seas_score !== null && data.seas_score !== undefined
-    ? `SEAS: ${data.seas_score}`
-    : "SEAS: N/A";
+  const results = [...(data.results || [])].sort(
+    (a, b) => (VERDICT_ORDER[a.verdict] ?? 9) - (VERDICT_ORDER[b.verdict] ?? 9)
+  );
+  const supCount = results.filter((r) => r.verdict === "supported").length;
+  const conCount = results.filter((r) => r.verdict === "contradicted").length;
+  const insCount = results.length - supCount - conCount;
+
+  const scorePct = data.seas_score !== null && data.seas_score !== undefined
+    ? `${Math.round(data.seas_score * 100)}%`
+    : "N/A";
   const time = data.processing_time_ms !== null && data.processing_time_ms !== undefined
-    ? `${data.processing_time_ms} ms`
+    ? `${Math.round(data.processing_time_ms)} ms`
     : "";
 
-  summaryBar.textContent = `Status: ${data.overall_status} | Claims: ${data.total_claims} | ${seas} ${time ? `(${time})` : ""}`;
+  summaryBar.textContent = `${data.overall_status.replace(/_/g, " ").toUpperCase()} · Score: ${scorePct}${time ? ` · ${time}` : ""}`;
 
-  for (const item of data.results || []) {
+  const tabs = [
+    ["all", `All (${results.length})`],
+    ["supported", `Supported (${supCount})`],
+    ["contradicted", `Contradicted (${conCount})`],
+    ["unverified", `Unverified (${insCount})`]
+  ];
+  for (const [key, label] of tabs) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `filter-btn ${filter === key ? "active" : ""}`.trim();
+    btn.textContent = label;
+    btn.addEventListener("click", () => renderResults(data, key));
+    filterBar.appendChild(btn);
+  }
+
+  const visible = results.filter((r) => {
+    if (filter === "supported") return r.verdict === "supported";
+    if (filter === "contradicted") return r.verdict === "contradicted";
+    if (filter === "unverified") return r.verdict !== "supported" && r.verdict !== "contradicted";
+    return true;
+  });
+
+  for (const item of visible) {
     const li = document.createElement("li");
-    li.className = "result-card";
+    li.className = `result-card ${item.verdict}`;
 
     const head = document.createElement("div");
     head.className = "result-head";
 
     const badge = document.createElement("span");
     badge.className = `badge ${item.verdict}`;
-    badge.textContent = item.verdict.replace(/_/g, " ");
+    badge.textContent = VERDICT_LABEL[item.verdict] || item.verdict;
 
     const conf = document.createElement("span");
     conf.className = "subtitle";
-    conf.textContent = `Confidence: ${Math.round((item.confidence || 0) * 100)}%`;
+    conf.textContent = item.confidence ? `${Math.round(item.confidence * 100)}%` : "";
 
     head.append(badge, conf);
 
@@ -131,6 +171,21 @@ function renderResults(data) {
     expEl.textContent = item.explanation;
 
     li.append(head, claimEl, expEl);
+
+    if (item.evidence?.length) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.className = "subtitle";
+      summary.style.cursor = "pointer";
+      summary.style.marginTop = "4px";
+      summary.textContent = "Source snippet";
+      const src = document.createElement("div");
+      src.className = "src-snippet";
+      src.textContent = item.evidence[0].slice(0, 260) + (item.evidence[0].length > 260 ? "..." : "");
+      details.append(summary, src);
+      li.appendChild(details);
+    }
+
     resultsList.appendChild(li);
   }
 }
