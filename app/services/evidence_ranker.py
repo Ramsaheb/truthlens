@@ -12,7 +12,7 @@ def rank_evidence(
         return []
 
     limit = top_k if top_k is not None else settings.TOP_K_EVIDENCE
-    claim_tokens = set(tokenize(claim))
+    claim_tokens = set(tokenize(claim, stem=True))
     if not claim_tokens:
         return evidence[:limit]
 
@@ -23,7 +23,7 @@ def rank_evidence(
         text = item.get("text", "")
         if not text:
             continue
-        ev_tokens = tokenize(text)
+        ev_tokens = tokenize(text, stem=True)
         if not ev_tokens:
             continue
 

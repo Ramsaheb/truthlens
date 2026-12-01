@@ -8,6 +8,10 @@ _SENTENCE_SPLIT_RE = re.compile(
 )
 _BULLET_PREFIX_RE = re.compile(r"^[\-\*\u2022]\s+")
 _CHATBOT_PREFIX_RE = re.compile(r"^(?:ChatGPT|Gemini|Claude|Copilot|Assistant)\s+said:\s*", re.I)
+_TRANSITION_PREFIXES = (
+    "let's ", "lets ", "consider ", "think about ", "here's ", "heres ",
+    "there have been ", "these aren't ", "this is where ", "yes, ", "no, ",
+)
 
 
 def extract_claims(text: str, max_claims: int | None = None) -> list[str]:
@@ -18,10 +22,12 @@ def extract_claims(text: str, max_claims: int | None = None) -> list[str]:
 
     for raw in _SENTENCE_SPLIT_RE.split(text.strip()):
         sentence = _CHATBOT_PREFIX_RE.sub("", _BULLET_PREFIX_RE.sub("", raw.strip())).strip()
+        lower = sentence.lower()
         if (
             len(sentence) <= 10
             or not sentence.endswith((".", "!"))
             or len(sentence.split()) < 4
+            or lower.startswith(_TRANSITION_PREFIXES)
             or sentence in seen
         ):
             continue

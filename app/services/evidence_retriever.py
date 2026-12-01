@@ -54,8 +54,8 @@ async def retrieve_evidence(
     if not settings.ENABLE_EXTERNAL_RETRIEVAL:
         return []
 
-    cache_key = claim.strip().lower()
-    cached = _cache_get(cache_key)
+    query = _build_query_variants(claim)[0]
+    cached = _cache_get(query)
     if cached is not None:
         return cached
 
@@ -64,36 +64,38 @@ async def retrieve_evidence(
         client = httpx.AsyncClient(timeout=settings.RETRIEVAL_TIMEOUT_S)
 
     try:
-        items = []
-        for query in _build_query_variants(claim):
-            resp = await client.get(
-                _WIKIPEDIA_API,
-                params={
-                    "action": "query",
-                    "list": "search",
-                    "srsearch": query,
-                    "srlimit": settings.TOP_K_EVIDENCE,
-                    "srprop": "snippet",
-                    "format": "json",
-                    "utf8": 1,
-                },
-                headers={"User-Agent": f"{settings.APP_NAME}/{settings.VERSION}"},
-            )
-            resp.raise_for_status()
-            items = resp.json().get("query", {}).get("search", [])
-            if items:
-                break
+        resp = await client.get(
+            _WIKIPEDIA_API,
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": query,
+                "gsrlimit": settings.TOP_K_EVIDENCE,
+                "prop": "extracts",
+                "exintro": 1,
+                "explaintext": 1,
+                "exsentences": 4,
+                "format": "json",
+                "utf8": 1,
+            },
+            headers={
+                "User-Agent": f"{settings.APP_NAME}/{settings.VERSION} (https://github.com/Ramsaheb/truthlens)"
+            },
+        )
+        resp.raise_for_status()
+        pages = resp.json().get("query", {}).get("pages", {})
+        ordered = sorted(pages.values(), key=lambda p: p.get("index", 999))
         results = [
             {
                 "source": "wikipedia",
-                "title": item.get("title", ""),
-                "url": f"https://en.wikipedia.org/wiki/{item.get('title', '').replace(' ', '_')}",
-                "text": html.unescape(_HTML_TAG_RE.sub("", item.get("snippet", ""))).strip(),
+                "title": page.get("title", ""),
+                "url": f"https://en.wikipedia.org/wiki/{page.get('title', '').replace(' ', '_')}",
+                "text": html.unescape(_HTML_TAG_RE.sub("", page.get("extract", ""))).strip(),
             }
-            for item in items
-            if item.get("snippet")
+            for page in ordered
+            if page.get("extract")
         ]
-        _cache_put(cache_key, results)
+        _cache_put(query, results)
         return results
     except Exception as exc:
         logger.warning("Evidence retrieval failed for claim %r: %s", claim[:60], exc)

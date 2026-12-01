@@ -23,7 +23,7 @@ def verify_claim(claim: str, evidence: list[dict]) -> dict:
             "explanation": "No independent evidence retrieved.",
         }
 
-    claim_tokens = set(tokenize(claim))
+    claim_tokens = set(tokenize(claim, stem=True))
     if len(claim_tokens) < 3:
         return {
             "verdict": "unverifiable",
@@ -33,6 +33,7 @@ def verify_claim(claim: str, evidence: list[dict]) -> dict:
 
     claim_nums = extract_numbers(claim)
     claim_neg = has_negation(claim)
+    support_threshold = 0.40 if len(claim_tokens) >= 6 else 0.50
 
     best_support = 0.0
     best_contradiction = 0.0
@@ -40,7 +41,7 @@ def verify_claim(claim: str, evidence: list[dict]) -> dict:
 
     for item in evidence:
         ev_text = item.get("text", "")
-        ev_tokens = set(tokenize(ev_text))
+        ev_tokens = set(tokenize(ev_text, stem=True))
         overlap = len(claim_tokens & ev_tokens) / len(claim_tokens)
         ev_nums = extract_numbers(ev_text)
         ev_neg = has_negation(ev_text)
@@ -58,8 +59,8 @@ def verify_claim(claim: str, evidence: list[dict]) -> dict:
             if score > best_contradiction:
                 best_contradiction = score
                 contradiction_reason = "Polarity mismatch between claim and evidence."
-        elif overlap >= 0.5:
-            score = min(0.95, 0.4 + 0.55 * overlap)
+        elif overlap >= support_threshold:
+            score = min(0.95, 0.45 + 0.5 * overlap)
             if score > best_support:
                 best_support = score
 

@@ -102,12 +102,13 @@ def test_retrieve_evidence_caches_and_handles_errors():
             200,
             json={
                 "query": {
-                    "search": [
-                        {
+                    "pages": {
+                        "23862": {
+                            "index": 1,
                             "title": "Python (programming language)",
-                            "snippet": "<span>Python</span> was created in 1991.",
+                            "extract": "Python was created in 1991.",
                         }
-                    ]
+                    }
                 }
             },
         )

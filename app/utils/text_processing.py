@@ -18,12 +18,23 @@ NEGATION_WORDS = frozenset({
 })
 
 
-def tokenize(text: str, remove_stopwords: bool = True) -> list[str]:
+def _stem(word: str) -> str:
+    if len(word) <= 4:
+        return word
+    if word.endswith("ies") and len(word) > 5:
+        return word[:-3] + "y"
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+def tokenize(text: str, remove_stopwords: bool = True, stem: bool = False) -> list[str]:
     """Lowercase alphanumeric tokenization in O(n) time."""
     tokens = _TOKEN_RE.findall(text.lower())
-    if not remove_stopwords:
-        return tokens
-    return [t for t in tokens if t not in STOPWORDS]
+    if remove_stopwords:
+        tokens = [t for t in tokens if t not in STOPWORDS]
+    return [_stem(t) for t in tokens] if stem else tokens
 
 
 def extract_numbers(text: str) -> set[str]:
