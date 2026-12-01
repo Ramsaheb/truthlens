@@ -23,10 +23,7 @@ def _build_query_variants(claim: str) -> list[str]:
     tokens = [t for t in tokenize(claim) if t not in _GENERIC_TERMS] or tokenize(claim)
     if not tokens:
         return [claim[:120]]
-    variants = [" ".join(tokens[:3])]
-    if len(tokens) > 2:
-        variants.append(" ".join(tokens[:2]))
-    return variants
+    return [" ".join(tokens[:2])]
 
 
 def clear_evidence_cache() -> None:

@@ -24,7 +24,7 @@ def verify_claim(claim: str, evidence: list[dict]) -> dict:
         }
 
     claim_tokens = set(tokenize(claim))
-    if len(claim_tokens) < 3:
+    if len(claim_tokens) < 4:
         return {
             "verdict": "unverifiable",
             "confidence": 0.0,

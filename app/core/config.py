@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     MAX_ANSWER_LENGTH: int = 10_000
     MAX_CLAIMS: int = 25
     RETRIEVAL_TIMEOUT_S: float = 3.0
-    MAX_CONCURRENT_REQUESTS: int = 8
+    MAX_CONCURRENT_REQUESTS: int = 3
     EVIDENCE_CACHE_SIZE: int = 512
     TOP_K_EVIDENCE: int = 3
     ENABLE_EXTERNAL_RETRIEVAL: bool = True
