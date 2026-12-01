@@ -8,7 +8,7 @@ STOPWORDS = frozenset({
     "for", "from", "had", "has", "have", "he", "her", "his", "in", "into",
     "is", "it", "its", "of", "on", "or", "she", "that", "the", "their",
     "them", "there", "these", "they", "this", "to", "was", "were", "which",
-    "who", "will", "with",
+    "who", "will", "with", "yes", "only", "partially",
 })
 
 NEGATION_WORDS = frozenset({
