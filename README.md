@@ -90,9 +90,8 @@ curl http://127.0.0.1:8000/health
 2. Open `chrome://extensions` (or `edge://extensions`).
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the `extension/` folder.
-5. Highlight text on any webpage and either:
-   - Click the **TruthLens** extension icon, or
-   - Right-click and choose **Verify selection with TruthLens**.
+5. On supported AI chatbots (**ChatGPT, Claude, Gemini, Perplexity, DeepSeek, Copilot, Poe, Grok**), TruthLens automatically detects new responses, verifies them in the background, updates the extension badge, and shows a floating summary pill in the bottom-right corner — no text selection required.
+6. On any other webpage, highlight text and either click the **TruthLens** icon or right-click and choose **Verify selection with TruthLens**.
 
 ## Configuration
 

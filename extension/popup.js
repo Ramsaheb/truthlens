@@ -15,15 +15,29 @@ function setStatus(message) {
   statusBar.classList.toggle("hidden", !message);
 }
 
-async function getSelectedTextFromTab() {
+async function getActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+async function getSelectedTextFromTab(tab) {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) return "";
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: () => window.getSelection()?.toString().trim() || "",
+      func: () => window.getSelection()?.toString().trim() || ""
     });
     return result || "";
+  } catch {
+    return "";
+  }
+}
+
+async function getLatestChatbotText(tab) {
+  try {
+    if (!tab?.id) return "";
+    const resp = await chrome.tabs.sendMessage(tab.id, { type: "GET_LATEST_CHATBOT_TEXT" });
+    return resp?.text || "";
   } catch {
     return "";
   }
@@ -91,7 +105,7 @@ async function verifyClaims() {
     const resp = await fetch(`${baseUrl}/api/v1/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer }),
+      body: JSON.stringify({ answer })
     });
 
     if (!resp.ok) {
@@ -113,7 +127,8 @@ toggleSettingsBtn.addEventListener("click", () => {
 });
 
 grabSelectionBtn.addEventListener("click", async () => {
-  const selected = await getSelectedTextFromTab();
+  const tab = await getActiveTab();
+  const selected = await getSelectedTextFromTab(tab);
   if (selected) {
     answerInput.value = selected;
     setStatus("");
@@ -125,17 +140,39 @@ grabSelectionBtn.addEventListener("click", async () => {
 verifyBtn.addEventListener("click", verifyClaims);
 
 (async function init() {
-  const { apiUrl, pendingText } = await chrome.storage.local.get(["apiUrl", "pendingText"]);
+  const { apiUrl, pendingText, latestAutoResult } = await chrome.storage.local.get([
+    "apiUrl",
+    "pendingText",
+    "latestAutoResult"
+  ]);
   apiUrlInput.value = apiUrl || DEFAULT_API_URL;
 
   if (pendingText) {
     answerInput.value = pendingText;
     await chrome.storage.local.remove("pendingText");
+    await verifyClaims();
     return;
   }
 
-  const selected = await getSelectedTextFromTab();
+  const tab = await getActiveTab();
+  const selected = await getSelectedTextFromTab(tab);
   if (selected) {
     answerInput.value = selected;
+    await verifyClaims();
+    return;
+  }
+
+  const chatbotText = await getLatestChatbotText(tab);
+  if (chatbotText) {
+    answerInput.value = chatbotText;
+    if (
+      latestAutoResult?.data &&
+      latestAutoResult.text === chatbotText.slice(0, 10000) &&
+      Date.now() - latestAutoResult.timestamp < 300_000
+    ) {
+      renderResults(latestAutoResult.data);
+    } else {
+      await verifyClaims();
+    }
   }
 })();

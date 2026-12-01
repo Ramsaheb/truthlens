@@ -1,0 +1,149 @@
+const CHATBOT_SELECTORS = {
+  "chatgpt.com": '[data-message-author-role="assistant"] .markdown, [data-message-author-role="assistant"]',
+  "chat.openai.com": '[data-message-author-role="assistant"] .markdown, [data-message-author-role="assistant"]',
+  "claude.ai": '[data-is-streaming="false"] .font-claude-response, .font-claude-message',
+  "gemini.google.com": "model-response .markdown, message-content.model-response-text",
+  "www.perplexity.ai": ".prose",
+  "perplexity.ai": ".prose",
+  "chat.deepseek.com": ".ds-markdown",
+  "copilot.microsoft.com": '[data-content="ai-message"]',
+  "poe.com": '[class*="Message_botMessageBubble"]',
+  "grok.com": ".message-bubble"
+};
+
+const DEBOUNCE_MS = 1400;
+let debounceTimer = null;
+let lastVerifiedKey = "";
+let pillHost = null;
+
+function getLatestAssistantText() {
+  const selector =
+    CHATBOT_SELECTORS[location.hostname] ||
+    '[data-message-author-role="assistant"], [data-role="assistant"], .assistant-message';
+  const nodes = document.querySelectorAll(selector);
+  if (!nodes.length) return "";
+  const latest = nodes[nodes.length - 1];
+  return (latest.innerText || latest.textContent || "").trim();
+}
+
+function ensurePill() {
+  if (pillHost) return pillHost.shadowRoot;
+  pillHost = document.createElement("div");
+  pillHost.id = "truthlens-auto-pill";
+  pillHost.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;";
+  const shadow = pillHost.attachShadow({ mode: "open" });
+
+  const style = document.createElement("style");
+  style.textContent = `
+    .wrap { font-family: system-ui, -apple-system, sans-serif; font-size: 12px; color: #f8fafc; }
+    .pill {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      background: #0f172a; border: 1px solid #334155; border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35); cursor: pointer;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.verified { background: #10b981; }
+    .dot.contradicted, .dot.mixed { background: #ef4444; }
+    .dot.partially_verified { background: #3b82f6; }
+    .panel {
+      margin-bottom: 8px; width: 320px; max-height: 260px; overflow-y: auto;
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+      padding: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.45); display: none;
+    }
+    .panel.open { display: block; }
+    .item { padding: 6px 0; border-top: 1px solid #1e293b; }
+    .item:first-child { border-top: none; }
+    .verdict { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #94a3b8; }
+    .claim { font-weight: 600; margin: 2px 0; }
+    .exp { color: #94a3b8; font-size: 11px; }
+  `;
+
+  const panel = document.createElement("div");
+  panel.className = "panel";
+
+  const pill = document.createElement("button");
+  pill.className = "pill";
+  pill.type = "button";
+  pill.addEventListener("click", () => panel.classList.toggle("open"));
+
+  const dot = document.createElement("span");
+  dot.className = "dot";
+
+  const label = document.createElement("span");
+  label.className = "label";
+  label.textContent = "TruthLens";
+
+  pill.append(dot, label);
+
+  const wrap = document.createElement("div");
+  wrap.className = "wrap";
+  wrap.append(panel, pill);
+  shadow.append(style, wrap);
+  document.documentElement.appendChild(pillHost);
+  return shadow;
+}
+
+function renderPill(data) {
+  const shadow = ensurePill();
+  const dot = shadow.querySelector(".dot");
+  const label = shadow.querySelector(".label");
+  const panel = shadow.querySelector(".panel");
+
+  dot.className = `dot ${data.overall_status}`;
+  const seas = data.seas_score !== null && data.seas_score !== undefined ? ` | SEAS ${data.seas_score}` : "";
+  label.textContent = `TruthLens: ${data.overall_status.replace(/_/g, " ")}${seas}`;
+
+  panel.replaceChildren();
+  for (const r of data.results || []) {
+    const item = document.createElement("div");
+    item.className = "item";
+
+    const v = document.createElement("div");
+    v.className = "verdict";
+    v.textContent = `${r.verdict.replace(/_/g, " ")} (${Math.round((r.confidence || 0) * 100)}%)`;
+
+    const c = document.createElement("div");
+    c.className = "claim";
+    c.textContent = r.claim;
+
+    const e = document.createElement("div");
+    e.className = "exp";
+    e.textContent = r.explanation;
+
+    item.append(v, c, e);
+    panel.appendChild(item);
+  }
+}
+
+function scheduleAutoVerify() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    const text = getLatestAssistantText();
+    if (text.length < 20) return;
+
+    const key = `${text.slice(0, 120)}:${text.length}`;
+    if (key === lastVerifiedKey) return;
+    lastVerifiedKey = key;
+
+    chrome.runtime.sendMessage(
+      { type: "VERIFY_CHATBOT_RESPONSE", text: text.slice(0, 10000) },
+      (resp) => {
+        if (!chrome.runtime.lastError && resp?.ok && resp.data) {
+          renderPill(resp.data);
+        }
+      }
+    );
+  }, DEBOUNCE_MS);
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "GET_LATEST_CHATBOT_TEXT") {
+    sendResponse({ text: getLatestAssistantText() });
+    return true;
+  }
+  return false;
+});
+
+const observer = new MutationObserver(scheduleAutoVerify);
+observer.observe(document.body, { childList: true, subtree: true });
+scheduleAutoVerify();
